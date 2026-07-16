@@ -62,12 +62,7 @@ print("✅ ResNet18 carregada!\n")
 
 
 def carregar_labels(dataset_path):
-    """
-    Lê o GroundTruth.csv do HAM10000.
-    Formato one-hot: image, MEL, NV, BCC, AKIEC, BKL, DF, VASC
-    MEL = 1  →  Melanoma  (label 1)
-    Outros   →  Não-Melanoma (label 0)
-    """
+  
     csv_path = Path(dataset_path) / "GroundTruth.csv"
     if not csv_path.exists():
         raise FileNotFoundError(f"CSV não encontrado: {csv_path}")
@@ -157,11 +152,8 @@ def preprocessar_imagem(img_path):
 
 
 def augmentar(img):
-    """
-    Gera 5 variações por imagem:
-    Rotações 90°, 180°, 270° + Flip horizontal + Flip vertical
-    Total: 1 original + 5 augmentadas = 6 por imagem
-    """
+# Gera 5 variações por imagem:Rotações 90°, 180°, 270° + Flip horizontal + Flip vertical, Total: 1 original + 5 augmentadas = 6 por imagem
+
     augmentadas = []
     h, w   = img.shape[:2]
     centro = (w // 2, h // 2)
@@ -292,40 +284,20 @@ def executar_fase1():
 
 # FASE 2
 # Transfer Learning (ResNet18) + MLP-BP + Avaliação
-#
+
 # FLUXO:
 # Imagem → ResNet18 (512 features) → MLP-BP → Resultado
-#
+
 # A ResNet substitui o MEC manual de 9 descritores.
 # Ela extrai automaticamente 512 características profundas
 # aprendidas em milhões de imagens (ImageNet).
 
 
 def extrair_features_resnet(img_colorida):
-    """
-    Transfer Learning — ResNet18 pré-treinada.
-
-    Substitui completamente o MEC manual (9 descritores).
-    A ResNet extrai 512 features automáticas e profundas
-    a partir da imagem colorida 224x224.
-
-    Processo:
-    1. Converte imagem BGR (OpenCV) para RGB (PyTorch)
-    2. Aplica as transformações do ImageNet (normalização)
-    3. Passa pela ResNet sem a última camada
-    4. Retorna vetor de 512 features
-    """
-    # OpenCV usa BGR, PyTorch usa RGB — precisa converter
     img_rgb = cv2.cvtColor(img_colorida, cv2.COLOR_BGR2RGB)
-
-    # Garante que a imagem está em uint8 para o transform
     if img_rgb.dtype != np.uint8:
         img_rgb = (img_rgb * 255).astype(np.uint8)
-
-    # Aplica transformações do ImageNet
-    img_tensor = _transform(img_rgb).unsqueeze(0)  # adiciona dimensão batch
-
-    # Extrai features sem gradiente (não está treinando a ResNet)
+    img_tensor = _transform(img_rgb).unsqueeze(0)  
     with torch.no_grad():
         features = _resnet(img_tensor)
 
@@ -334,11 +306,6 @@ def extrair_features_resnet(img_colorida):
 
 
 def carregar_dados_treino_resnet(col, batch_size=500):
-    """
-    Carrega imagens do MongoDB em LOTES (batches) para evitar MemoryError.
-    Processa batch_size documentos por vez, liberando memória entre os lotes.
-    Extrai 512 features via ResNet18 para cada imagem.
-    """
     print("📦 Carregando imagens do MongoDB em lotes...")
     print(f"   🔄 Extraindo 512 features via ResNet18...")
     print(f"   📦 Tamanho do lote: {batch_size} imagens por vez\n")
@@ -351,7 +318,6 @@ def carregar_dados_treino_resnet(col, batch_size=500):
     erros = 0
     i     = 0
 
-    # Processa em lotes usando skip/limit — nunca carrega tudo na RAM
     for offset in range(0, total, batch_size):
         lote = list(col.find({}).skip(offset).limit(batch_size))
 
@@ -374,8 +340,6 @@ def carregar_dados_treino_resnet(col, batch_size=500):
                 erros += 1
 
         print(f"   [{min(offset + batch_size, total):05d}/{total}] features extraídas...")
-
-        # Libera memória do lote processado
         del lote
 
     print(f"\n✅ Features extraídas: {len(X)} imagens | Erros: {erros}")
